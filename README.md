@@ -23,7 +23,7 @@
 
 運営が事前に環境を用意し、それを壊しておきます。参加者は壊れた環境に入って直す、という流れです。
 
-1. 運営が、AWS から払い出されたアカウントに CloudFormation で正常なアプリをデプロイする
+1. 運営が、AWS から払い出されたアカウントに CloudFormation で正常なアプリをデプロイする（払い出しがない場合は既存のアカウントを使い、参加者用の IAM ユーザーをチームごとに作る）
 2. 運営が CloudShell でスクリプトを叩き、障害を仕込む
 3. 参加者がアカウントにログインし、マネジメントコンソールで原因を調べて直す
 4. 直したらお客様アプリの「クリア判定」で確認。4つ目をクリアすると「開店成功！🎉」が出る
@@ -140,18 +140,49 @@ CloudShell で続けて、次を実行します。
 jr-champion-serverless-handson	https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html?env=jr-champion-serverless-handson&api=https%3A%2F%2Fxxxxxxxxxx.execute-api.ap-northeast-1.amazonaws.com%2Fprod
 ```
 
-### 3. アプリを開く（ブラウザ）
+### 3. 参加者用の IAM ユーザーを作る（既存のアカウントを使うときだけ・CloudShell）
+
+払い出されたアカウントを使うなら、この手順は飛ばしてください。ログイン方法は払い出し元の案内に従います。
+
+既存のアカウントを使うときは、参加者がログインするための IAM ユーザーを作ります。このユーザーで操作できるのは、その環境のリソースだけです。1 の `deploy.sh` が終わってから実行してください。
+
+```bash
+./scripts/create-team-users.sh jr-champion-serverless-handson
+```
+
+1分ほどで、次のように表示されます。参加者に渡すのは、ログイン URL・ユーザー名・パスワードの 3 つです。
+
+```
+ログインURL: https://123456789012.signin.aws.amazon.com/console
+環境ID	ユーザー名	パスワード
+jr-champion-serverless-handson	aws-cafe-jr-champion-serverless-handson	xxxxxxxxxxxxxxxx
+```
+
+- パスワードが表示されるのは、このときだけです。すぐに控えてください。
+- 控え損ねたときは、同じコマンドをもう一度実行するとパスワードが作り直されます。前のパスワードは使えなくなります。
+- 初回ログイン時に、パスワードの変更は求められません。
+- ログインした直後は、リージョンが東京以外になっていることがあります。画面右上で「アジアパシフィック（東京）」に切り替えてください。
+
+複数チーム分をまとめて作る方法や、ユーザーの権限の詳細は、[運営ガイド](docs/facilitator-guide.md) の「4-2. 参加者用の IAM ユーザーを作る」を見てください。
+
+### 4. アプリを開く（ブラウザ）
 
 2 の URL をまるごとコピーして、ブラウザで開きます。メニュー欄と伝票欄に「HTTP 502」のエラーが出ていれば、スタートです。
 
 ここからは参加者向けの手順書 [01. はじめに](docs/01-getting-started.md) から進めてください。
 
-### 4. 片付け（CloudShell）
+### 5. 片付け（CloudShell）
 
 終わったら、スタックを消してください。DynamoDB テーブルや Lambda なども一緒に消えます。
 
 ```bash
 aws cloudformation delete-stack --stack-name aws-cafe-jr-champion-serverless-handson
+```
+
+3 で IAM ユーザーを作った場合は、そのスタックも消します。ユーザーとパスワードも一緒に消えます。
+
+```bash
+aws cloudformation delete-stack --stack-name aws-cafe-user-jr-champion-serverless-handson
 ```
 
 ## 料金
