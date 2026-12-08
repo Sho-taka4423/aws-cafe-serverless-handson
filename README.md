@@ -52,6 +52,7 @@
 
 ```
 cfn/aws-cafe.yaml            正常な AWS Cafe 環境（API Gateway + Lambda + DynamoDB）
+cfn/team-user.yaml           参加者用 IAM ユーザー（既存のアカウントを使うとき用。自チームのリソースだけ触れる）
 docs/images/                 構成図（architecture.drawio と、書き出した architecture.png）
 lambda/broken/index.py       障害入りの Lambda コード（break スクリプトが使う）
 scripts/deploy.sh            チームごとに環境をデプロイ
@@ -59,6 +60,7 @@ scripts/break-environment.sh 環境に障害を仕込む
 scripts/verify.sh            各チームの状態（どこが壊れているか）を確認
 scripts/fix-environment.sh   障害を直す（解答・リハーサル・救済用）
 scripts/print-urls.sh        参加者に配るチーム専用アプリ URL を出力
+scripts/create-team-users.sh 参加者用 IAM ユーザーをチームごとに作り、ログイン情報を出力
 app/index.html               お客様アプリ（注文・伝票・クリア判定・ヒント・開店成功演出・ローカル版）
 ops/countdown.html           「開店まであと○分」投影画面
 extras/scoreboard/           （今回は未使用）得点・ランキングの参考実装。他企画用
