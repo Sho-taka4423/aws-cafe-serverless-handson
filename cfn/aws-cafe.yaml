@@ -29,36 +29,10 @@ Resources:
           KeyType: HASH
 
   # ---------- 店員（Lambda）の権限 ----------
-  # 権限の上限（Permissions Boundary）。#2 で参加者はロールのインラインポリシーを自由に編集できるので、
-  # 何を書いても「自分のチームのテーブルとログ」より外には効かないように上限を決めておく。
-  # 正解（Scan を足す）も、dynamodb:* や Resource "*" での解答も、この範囲内なので動く
-  OrderFunctionBoundary:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      ManagedPolicyName: !Sub aws-cafe-${TeamName}-function-boundary
-      Description: AWS Cafe の Lambda ロールの権限の上限（自チームのテーブルとログだけ）
-      PolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Sid: OwnLogsOnly
-            Effect: Allow
-            Action:
-              - logs:CreateLogGroup
-              - logs:CreateLogStream
-              - logs:PutLogEvents
-            Resource:
-              - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/aws-cafe-${TeamName}-order-function
-              - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/aws-cafe-${TeamName}-order-function:*
-          - Sid: OwnTableOnly
-            Effect: Allow
-            Action: dynamodb:*
-            Resource: !GetAtt OrdersTable.Arn
-
   OrderFunctionRole:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub aws-cafe-${TeamName}-order-function-role
-      PermissionsBoundary: !Ref OrderFunctionBoundary
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:

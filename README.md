@@ -23,13 +23,15 @@
 
 運営が事前に環境を用意し、それを壊しておきます。参加者は壊れた環境に入って直す、という流れです。
 
-このブランチ（`one-account-multi-env`）は、**1 つの AWS アカウントに複数チームの環境を同居させる**ためのものです。AWS からアカウントを払い出してもらえないとき、運営の既存のアカウントで開催できます。1 アカウント＝1 環境で開催するなら `main` ブランチを使ってください。
+このブランチ（`one-account-multi-env-no-iam`）は、**1 つの AWS アカウントに複数チームの環境を同居させ、参加者用の IAM ユーザーは作らない**ためのものです。払い出されたアカウントに全チームの環境を作り、ログイン方法は払い出し元の案内に従う、という場合に使います。
 
-1. 運営が、既存のアカウントに CloudFormation でチームごとの正常なアプリをデプロイする
+- 1 アカウント＝1 環境で開催するなら `main` ブランチ
+- 既存のアカウントに、チームごとの IAM ユーザーも作って開催するなら `one-account-multi-env` ブランチ
+
+1. 運営が、アカウントに CloudFormation でチームごとの正常なアプリをデプロイする
 2. 運営が CloudShell でスクリプトを叩き、障害を仕込む
-3. 運営がチームごとに参加者用の IAM ユーザーを作る。参加者が触れるのは、自分のチームのリソースだけ
-4. 参加者が配られた IAM ユーザーでログインし、マネジメントコンソールで原因を調べて直す
-5. 直したらお客様アプリの「クリア判定」で確認。4つ目をクリアすると「開店成功！🎉」が出る
+3. 参加者が払い出し元の案内に従ってアカウントにログインし、自分の環境IDが付いたリソースを調べて直す
+4. 直したらお客様アプリの「クリア判定」で確認。4つ目をクリアすると「開店成功！🎉」が出る
 
 ## ドキュメント
 
@@ -55,7 +57,6 @@
 
 ```
 cfn/aws-cafe.yaml            正常な AWS Cafe 環境（API Gateway + Lambda + DynamoDB）
-cfn/team-user.yaml           参加者用 IAM ユーザー（既存のアカウントを使うとき用。自チームのリソースだけ触れる）
 docs/images/                 構成図（architecture.drawio と、書き出した architecture.png）
 lambda/broken/index.py       障害入りの Lambda コード（break スクリプトが使う）
 scripts/deploy.sh            チームごとに環境をデプロイ
@@ -63,7 +64,6 @@ scripts/break-environment.sh 環境に障害を仕込む
 scripts/verify.sh            各チームの状態（どこが壊れているか）を確認
 scripts/fix-environment.sh   障害を直す（解答・リハーサル・救済用）
 scripts/print-urls.sh        参加者に配るチーム専用アプリ URL を出力
-scripts/create-team-users.sh 参加者用 IAM ユーザーをチームごとに作り、ログイン情報を出力
 app/index.html               お客様アプリ（注文・伝票・クリア判定・ヒント・開店成功演出・ローカル版）
 ops/countdown.html           「開店まであと○分」投影画面
 extras/scoreboard/           （今回は未使用）得点・ランキングの参考実装。他企画用
@@ -81,14 +81,15 @@ https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html?local=
 
 ## 動かし方
 
-既存の AWS アカウントに、チームごとの障害入り環境と参加者用の IAM ユーザーを作る手順です。作業は AWS の CloudShell とブラウザだけで済み、手元の PC に何かを入れる必要はありません。お客様アプリは GitHub Pages（https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html）で公開しているものを使います。
+1 つの AWS アカウントに、チームごとの障害入り環境を作る手順です。作業は AWS の CloudShell とブラウザだけで済み、手元の PC に何かを入れる必要はありません。お客様アプリは GitHub Pages（https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html）で公開しているものを使います。
 
 ここでは 6 チーム（環境ID `team01`〜`team06`）を例にします。「環境ID」は、運営がチームごとに割り当てる AWS 環境の名前です。AWS のリソース名とアプリの画面には、この環境IDが使われます。
 
 - リージョンは東京（ap-northeast-1）を想定しています。
 - スクリプトは CloudShell（bash / AWS CLI v2 / python3 / curl）で動くように書いていて、手元の Mac でも動作を確認しました。
-- 実行するユーザーには、CloudFormation、IAM（名前付きロール・ユーザーの作成）、Lambda、API Gateway、DynamoDB、CloudWatch Logs の権限が要ります。
-- 参加者にはルートユーザーや管理者を渡さず、3 で作る IAM ユーザーを配ってください。
+- 実行するユーザーには、CloudFormation、IAM（名前付きロールの作成）、Lambda、API Gateway、DynamoDB、CloudWatch Logs の権限が要ります。
+- 参加者のログイン方法は、アカウントの払い出し元の案内に従ってください。
+- チームの間は、リソース名に付いた環境IDでしか分かれていません。権限では分けていないので、ほかのチームのリソースも開けて、変えられてしまいます。参加者には「自分の環境IDが付いたリソースだけを触る」と必ず伝えてください。
 
 ### 1. CloudShell を開いてリポジトリを取得する
 
@@ -97,14 +98,14 @@ https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html?local=
 3. 次のコマンドを実行する
 
 ```bash
-git clone -b one-account-multi-env https://github.com/Sho-taka4423/aws-cafe-serverless-handson.git
+git clone -b one-account-multi-env-no-iam https://github.com/Sho-taka4423/aws-cafe-serverless-handson.git
 cd aws-cafe-serverless-handson
 TEAMS=$(seq -f "team%02g" 1 6)   # team01 〜 team06
 ```
 
 `TEAMS` は以降のコマンドで使います。CloudShell を開き直したときは、`cd` と `TEAMS=...` をもう一度実行してください。
 
-Git が使えなければ、GitHub のリポジトリページでブランチを `one-account-multi-env` に切り替え、「Code」→「Download ZIP」で zip を手に入れてください。CloudShell の「アクション」→「ファイルのアップロード」で上げて展開します。展開したフォルダ名は `aws-cafe-serverless-handson-one-account-multi-env` になります。
+Git が使えなければ、GitHub のリポジトリページでブランチを `one-account-multi-env-no-iam` に切り替え、「Code」→「Download ZIP」で zip を手に入れてください。CloudShell の「アクション」→「ファイルのアップロード」で上げて展開します。展開したフォルダ名は `aws-cafe-serverless-handson-one-account-multi-env-no-iam` になります。
 
 ### 2. チームごとの環境を作って障害を仕込む
 
@@ -135,47 +136,7 @@ sleep 30
 
 `break-environment.sh` は伝票（DynamoDB の項目）をいったん空にして、開店前の予約伝票を3枚（佐藤・鈴木・田中）入れ直します。リハーサルで直したあとも、もう一度実行すれば当日用の状態に戻せます。
 
-### 3. 参加者用の IAM ユーザーを作る
-
-チームごとに IAM ユーザー `aws-cafe-<環境ID>` を作ります。2 が終わってから実行してください（権限にそのチームの API の ID を使うため）。
-
-```bash
-./scripts/create-team-users.sh $TEAMS
-```
-
-1〜2分で、次のように表示されます。
-
-```
-ログインURL: https://123456789012.signin.aws.amazon.com/console
-環境ID	ユーザー名	パスワード
-team01	aws-cafe-team01	xxxxxxxxxxxxxxxx
-team02	aws-cafe-team02	xxxxxxxxxxxxxxxx
-...
-```
-
-- **パスワードが表示されるのは、このときだけです。** すぐに控えてください。
-- 控え損ねたチームがあれば、`./scripts/create-team-users.sh team03` のようにそのチームだけ実行し直すと、パスワードが作り直されます。前のパスワードは使えなくなります。
-- 初回ログイン時に、パスワードの変更は求められません。
-
-ユーザーごとの権限は [cfn/team-user.yaml](cfn/team-user.yaml) にあります。ハンズオンで使う操作だけを、自分のチームのリソースに絞って許可しています。
-
-| サービス | できること | 対象 |
-|---|---|---|
-| Lambda | コードと設定を見る・直す・Deploy、環境変数の追加、テスト実行 | `aws-cafe-<環境ID>-order-function` |
-| CloudWatch Logs | ログを読む | `/aws/lambda/aws-cafe-<環境ID>-order-function` |
-| DynamoDB | テーブルを見る、伝票を読む・足す | `aws-cafe-<環境ID>-orders` |
-| IAM | ロールとインラインポリシーを見る・直す | `aws-cafe-<環境ID>-order-function-role` |
-| API Gateway | API の中身（メソッド・CORS・デプロイ）を見る・直す。API そのものの削除はできない | そのチームの API |
-| 共通 | 東京リージョンでの一覧表示、メトリクスの閲覧 | すべて（名前の一覧だけ） |
-
-知っておいてほしいこと:
-
-- **一覧画面では、アカウント内のほかのリソースの名前も見えます。** Lambda の関数一覧や DynamoDB のテーブル一覧などは、AWS の仕様でリソースを絞れないためです。中身を開いたり変えたりはできません。名前を見られて困るものが東京リージョンにあるなら、このアカウントは避けてください。
-- **#2 で IAM ポリシーを編集できても、ほかのリソースには届きません。** Lambda ロールに Permissions Boundary（[cfn/aws-cafe.yaml](cfn/aws-cafe.yaml) の `OrderFunctionBoundary`）を付けてあるので、インラインポリシーに何を書いても、効くのは自分のチームのテーブルとログまでです。正解の直し方（`dynamodb:Scan` を足す）や `dynamodb:*`・`Resource: "*"` での解答は、この範囲内なので動きます。
-- 参加者は CloudShell を使えません。ハンズオンには不要です。
-- コンソールのあちこちに「権限がありません」という赤い表示が出ることがあります。ハンズオンで使わない機能の表示なので、気にしなくて大丈夫と伝えてください。
-
-### 4. チーム専用のアプリ URL を作る
+### 3. チーム専用のアプリ URL を作る
 
 ```bash
 ./scripts/print-urls.sh https://sho-taka4423.github.io/aws-cafe-serverless-handson/app/index.html $TEAMS
@@ -201,28 +162,23 @@ GitHub Pages は `main` ブランチの内容をそのまま公開していま�
 
 別の場所（S3 の静的ウェブサイトホスティングや Amplify Hosting など）に置きたい場合は、`app/index.html` をそのまま置けば動きます。1 ファイルで完結した静的 HTML です。どこに置く場合も、アプリと API は別オリジンにしてください。同じオリジンだと CORS が起きず、#3 の学びがなくなるためです。GitHub Pages も含め、ふつうに置けば自然に別オリジンになります。
 
-### 5. 参加者に情報を配る
+### 4. 参加者に情報を配る
 
-3 と 4 の出力をスプレッドシートなどにまとめ、チームごとに次の 5 つを配ります。
+3 の出力をスプレッドシートなどにまとめ、チームごとに次の 2 つを配ります。AWS へのログイン方法は、払い出し元の案内をそのまま伝えてください。
 
 | 項目 | 出どころ | 例 |
 |---|---|---|
-| 環境ID | 3・4 の出力 | `team01` |
-| ログイン URL | 3 の出力（全チーム共通） | `https://123456789012.signin.aws.amazon.com/console` |
-| ユーザー名 | 3 の出力 | `aws-cafe-team01` |
-| パスワード | 3 の出力 | （16 文字） |
-| アプリ URL | 4 の出力 | `https://sho-taka4423.github.io/...?env=team01&api=...` |
+| 環境ID | 3 の出力 | `team01` |
+| アプリ URL | 3 の出力 | `https://sho-taka4423.github.io/...?env=team01&api=...` |
 
 あわせて、参加者に次のことを伝えてください。
 
-- ログイン URL を開くと、アカウント ID が入力済みのサインイン画面になる。ユーザー名とパスワードを入れてログインする
-- ログインした直後は、リージョンが東京以外になっていることがある。画面右上で「アジアパシフィック（東京）」に切り替える
-- 触るのは、自分の環境IDが名前に入ったリソースだけ
-- コンソールのあちこちに「権限がありません」という赤い表示が出ることがあるが、ハンズオンで使わない機能なので気にしなくてよい
+- ログインしたら、画面右上のリージョンを「アジアパシフィック（東京）」にする
+- 同じアカウントにほかのチームの環境も入っている。触るのは、自分の環境IDが名前に入ったリソースだけ（ほかのチームのものも開けてしまうので注意）
 
 ここからは参加者向けの手順書 [01. はじめに](docs/01-getting-started.md) から進めます。
 
-### 6. リハーサル（推奨）
+### 5. リハーサル（推奨）
 
 1 チーム分を使い、手順書どおりに直せるかを通しで試しておくと安心です。
 
@@ -276,13 +232,10 @@ GitHub Pages は `main` ブランチの内容をそのまま公開していま�
 
 ## 片付け（CloudShell）
 
-イベントが終わったら、アプリのスタックと IAM ユーザーのスタックを消します。DynamoDB テーブルや Lambda、ユーザーとパスワードも一緒に消えます。
+イベントが終わったら、チームごとのスタックを消します。DynamoDB テーブルや Lambda なども一緒に消えます。
 
 ```bash
-for t in $TEAMS; do
-  aws cloudformation delete-stack --stack-name aws-cafe-user-$t
-  aws cloudformation delete-stack --stack-name aws-cafe-$t
-done
+for t in $TEAMS; do aws cloudformation delete-stack --stack-name aws-cafe-$t; done
 ```
 
 数分たったら、CloudFormation コンソールで `aws-cafe-` で始まるスタックが残っていないことを確かめてください。
